@@ -1,0 +1,5 @@
+{
+  "name": "pcKeepAlive",
+  "description": "A single-page web dashboard for ESP32 Bluetooth HID keep-alive device, using Blynk HTTP API.",
+  "requestFramePermissions": []
+}

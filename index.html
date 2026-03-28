@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pcKeepAlive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --border: #2a2a2a;
+      --primary: #c9a84c;
+      --primary-hover: #e6c76a;
+      --text-primary: #f0f0f0;
+      --text-muted: #666666;
+      --log-bg: #0a0a0a;
+      --log-border: #1a1a1a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Geist Mono', monospace;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.5;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Boot Screen */
+    #boot-screen {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: #000;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s;
+    }
+    .boot-logo {
+      font-size: 48px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 16px;
+      letter-spacing: -2px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease forwards 0.2s;
+    }
+    .boot-text {
+      font-size: 14px;
+      color: var(--text-primary);
+      margin-bottom: 24px;
+      height: 21px;
+      opacity: 0;
+      animation: fadeIn 0.5s ease forwards 1s;
+    }
+    .boot-progress {
+      width: 200px;
+      height: 2px;
+      background-color: var(--border);
+      overflow: hidden;
+      opacity: 0;
+      animation: fadeIn 0.5s ease forwards 1s;
+    }
+    .boot-progress-bar {
+      height: 100%;
+      width: 0%;
+      background-color: var(--primary);
+      transition: width 0.1s;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-titles {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .title {
+      color: var(--primary);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+      transition: background-color 0.2s;
+    }
+
+    .dot.online {
+      background-color: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(201, 168, 76, 0.4); }
+      70% { box-shadow: 0 0 0 6px rgba(201, 168, 76, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(201, 168, 76, 0); }
+    }
+
+    /* Cards */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    /* Status Card */
+    .status-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .status-text {
+      font-size: 24px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-text.nearby { color: var(--primary); }
+    .status-text.away { color: var(--text-primary); }
+    .status-text.manual { color: var(--primary); }
+
+    .manual-badge {
+      font-size: 10px;
+      background-color: rgba(201, 168, 76, 0.1);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      display: none;
+    }
+
+    .status-text.manual .manual-badge {
+      display: inline-block;
+    }
+
+    .rssi-text {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Controls Card */
+    .controls-card {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-row.horizontal {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-label-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .control-label {
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .control-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .control-value {
+      color: var(--primary);
+    }
+
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--border);
+      transition: .2s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: .2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: rgba(201, 168, 76, 0.2);
+      border: 1px solid var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--primary);
+    }
+
+    /* Range Slider */
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      margin-top: -6px;
+      transition: background 0.2s, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    input[type=range]::-webkit-slider-thumb:hover {
+      background: var(--primary-hover);
+      transform: scale(1.1);
+    }
+
+    input[type=range]::-webkit-slider-thumb:active {
+      transform: scale(1.2);
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 4px;
+      cursor: pointer;
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    input[type=range]:focus {
+      outline: none;
+    }
+
+    /* Event Log Card */
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .log-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .log-clear {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-family: inherit;
+      transition: color 0.2s;
+    }
+
+    .log-clear:hover {
+      color: var(--text-primary);
+    }
+
+    .log-box {
+      height: 200px;
+      background-color: var(--log-bg);
+      border: 1px solid var(--log-border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-y: auto;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-line {
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .log-timestamp {
+      color: var(--primary);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <!-- Boot Screen -->
+  <div id="boot-screen">
+    <div class="boot-logo">O₂</div>
+    <div class="boot-text" id="boot-text"></div>
+    <div class="boot-progress">
+      <div class="boot-progress-bar" id="boot-progress-bar"></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-titles">
+        <div class="title">pcKeepAlive</div>
+        <div class="subtitle">ESP32 · Bluetooth HID</div>
+      </div>
+      <div class="status-indicator">
+        <div class="dot" id="online-dot"></div>
+        <span id="online-text">Offline</span>
+      </div>
+    </div>
+
+    <!-- Status Card -->
+    <div class="card status-card">
+      <div class="status-text" id="status-text">
+        Loading...
+        <span class="manual-badge">MANUAL</span>
+      </div>
+      <div class="rssi-text" id="rssi-text">RSSI: -- dBm</div>
+    </div>
+
+    <!-- Controls Card -->
+    <div class="card controls-card">
+      <!-- Row 1 -->
+      <div class="control-row horizontal">
+        <div class="control-label-group">
+          <div class="control-label">Manual override</div>
+          <div class="control-desc">Force keep-alive regardless of proximity</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="manual-toggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="control-row">
+        <div class="control-label-group horizontal" style="flex-direction: row; justify-content: space-between;">
+          <div class="control-label">Nudge interval</div>
+          <div class="control-value" id="nudge-val">--s</div>
+        </div>
+        <input type="range" id="nudge-slider" min="10" max="600" step="10" value="120">
+      </div>
+
+      <!-- Row 3 -->
+      <div class="control-row">
+        <div class="control-label-group horizontal" style="flex-direction: row; justify-content: space-between;">
+          <div class="control-label">Away threshold</div>
+          <div class="control-value" id="rssi-val">-- dBm</div>
+        </div>
+        <input type="range" id="rssi-slider" min="-90" max="-50" step="5" value="-70">
+      </div>
+    </div>
+
+    <!-- Event Log Card -->
+    <div class="card">
+      <div class="log-header">
+        <div class="log-title">Event log</div>
+        <button class="log-clear" id="log-clear">Clear</button>
+      </div>
+      <div class="log-box" id="log-box">
+        <!-- Logs will be injected here -->
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      Polling every 5s · pcKeepAlive v1.0
+    </div>
+  </div>
+
+  <script>
+    const TOKEN = "Em7CIOfA-h21xv5le0Bu5T-iT_g5qCJA";
+    const BASE_URL = "https://blynk.cloud/external/api";
+
+    // DOM Elements
+    const elOnlineDot = document.getElementById('online-dot');
+    const elOnlineText = document.getElementById('online-text');
+    const elStatusText = document.getElementById('status-text');
+    const elRssiText = document.getElementById('rssi-text');
+    const elManualToggle = document.getElementById('manual-toggle');
+    const elNudgeSlider = document.getElementById('nudge-slider');
+    const elNudgeVal = document.getElementById('nudge-val');
+    const elRssiSlider = document.getElementById('rssi-slider');
+    const elRssiVal = document.getElementById('rssi-val');
+    const elLogBox = document.getElementById('log-box');
+    const elLogClear = document.getElementById('log-clear');
+
+    let isOnline = false;
+    let debounceTimers = {};
+    let lastLogContent = "";
+
+    // Update Online Status
+    function setOnlineStatus(online) {
+      isOnline = online;
+      if (online) {
+        elOnlineDot.classList.add('online');
+        elOnlineText.textContent = 'Online';
+      } else {
+        elOnlineDot.classList.remove('online');
+        elOnlineText.textContent = 'Offline';
+      }
+    }
+
+    // Fetch single pin
+    async function fetchPin(pin) {
+      try {
+        const res = await fetch(`${BASE_URL}/get?token=${TOKEN}&${pin}`);
+        if (!res.ok) throw new Error('Network response was not ok');
+        const text = await res.text();
+        return text;
+      } catch (err) {
+        throw err;
+      }
+    }
+
+    // Write single pin
+    async function writePin(pin, value) {
+      try {
+        const res = await fetch(`${BASE_URL}/update?token=${TOKEN}&${pin}=${value}`);
+        if (!res.ok) throw new Error('Network response was not ok');
+        setOnlineStatus(true);
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    // Debounce helper
+    function debounce(key, fn, delay) {
+      if (debounceTimers[key]) clearTimeout(debounceTimers[key]);
+      debounceTimers[key] = setTimeout(fn, delay);
+    }
+
+    // Slider Animation (JS Tweening)
+    function animateSlider(el, labelEl, target, suffix) {
+      if (document.activeElement === el) return; // Don't animate if user is interacting
+      const start = parseFloat(el.value);
+      const end = parseFloat(target);
+      if (start === end) return;
+
+      const duration = 400; // ms
+      const startTime = performance.now();
+
+      function update(time) {
+        const elapsed = time - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // easeInOutCubic
+        const ease = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+        const current = start + (end - start) * ease;
+        el.value = current;
+        
+        const step = parseFloat(el.step) || 1;
+        const rounded = Math.round(current / step) * step;
+        labelEl.textContent = `${rounded}${suffix}`;
+
+        if (progress < 1) {
+          requestAnimationFrame(update);
+        } else {
+          el.value = end;
+          labelEl.textContent = `${end}${suffix}`;
+        }
+      }
+      requestAnimationFrame(update);
+    }
+
+    // Parse and render logs
+    function renderLogs(logString) {
+      if (!logString || logString === lastLogContent) return;
+      lastLogContent = logString;
+      
+      const lines = logString.split(/\r?\n|\\n/).filter(line => line.trim() !== '');
+      elLogBox.innerHTML = '';
+      lines.forEach(line => {
+        const match = line.match(/^(\[.*?\])(.*)$/);
+        const div = document.createElement('div');
+        div.className = 'log-line';
+        if (match) {
+          div.innerHTML = `<span class="log-timestamp">${match[1]}</span>${match[2]}`;
+        } else {
+          div.textContent = line;
+        }
+        elLogBox.appendChild(div);
+      });
+      elLogBox.scrollTop = elLogBox.scrollHeight;
+    }
+
+    // Fetch all data
+    async function pollData() {
+      try {
+        const [v0, v1, v2, v3, v4, v6] = await Promise.all([
+          fetchPin('v0').catch(() => null),
+          fetchPin('v1').catch(() => null),
+          fetchPin('v2').catch(() => null),
+          fetchPin('v3').catch(() => null),
+          fetchPin('v4').catch(() => null),
+          fetchPin('v6').catch(() => null)
+        ]);
+
+        // If any are null, we consider it offline
+        if (v0 === null || v1 === null || v2 === null || v3 === null || v4 === null || v6 === null) {
+          setOnlineStatus(false);
+          // We can still process the ones that succeeded, or just return.
+          // Let's process the ones that succeeded to keep the UI as updated as possible.
+        } else {
+          setOnlineStatus(true);
+        }
+
+        if (v0 !== null) elManualToggle.checked = (parseInt(v0) === 1);
+        
+        if (v1 !== null && document.activeElement !== elNudgeSlider) {
+          animateSlider(elNudgeSlider, elNudgeVal, v1, 's');
+        }
+        
+        if (v2 !== null && document.activeElement !== elRssiSlider) {
+          animateSlider(elRssiSlider, elRssiVal, v2, ' dBm');
+        }
+        
+        if (v3 !== null) elRssiText.textContent = `RSSI: ${v3}`;
+        
+        if (v4 !== null) {
+          let statusHtml = v4;
+          elStatusText.className = 'status-text';
+          if (v4.toLowerCase().includes('nearby')) {
+            elStatusText.classList.add('nearby');
+          } else if (v4.toLowerCase().includes('away')) {
+            elStatusText.classList.add('away');
+          } else if (v4.toLowerCase().includes('manual')) {
+            elStatusText.classList.add('manual');
+            statusHtml = v4.replace(/manual/i, '').trim() + ' <span class="manual-badge">MANUAL</span>';
+          }
+          elStatusText.innerHTML = statusHtml;
+        }
+
+        if (v6 !== null) {
+          renderLogs(v6);
+        }
+
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    // Event Listeners
+    elManualToggle.addEventListener('change', (e) => {
+      const val = e.target.checked ? 1 : 0;
+      writePin('v0', val);
+      
+      // Optimistic update
+      if (val === 1) {
+        elStatusText.className = 'status-text manual';
+        elStatusText.innerHTML = 'Manual active <span class="manual-badge">MANUAL</span>';
+      }
+    });
+
+    elNudgeSlider.addEventListener('input', (e) => {
+      elNudgeVal.textContent = `${e.target.value}s`;
+      debounce('v1', () => writePin('v1', e.target.value), 500);
+    });
+
+    elRssiSlider.addEventListener('input', (e) => {
+      elRssiVal.textContent = `${e.target.value} dBm`;
+      debounce('v2', () => writePin('v2', e.target.value), 500);
+    });
+
+    elLogClear.addEventListener('click', () => {
+      elLogBox.innerHTML = '';
+      lastLogContent = ""; // Reset so it can re-render if needed, or stay clear until new log
+    });
+
+    // Boot Sequence
+    const bootScreen = document.getElementById('boot-screen');
+    const bootText = document.getElementById('boot-text');
+    const bootBar = document.getElementById('boot-progress-bar');
+
+    const bootSequence = async () => {
+      await new Promise(r => setTimeout(r, 1200));
+
+      const steps = [
+        { text: "Booting Oxygen OS...", progress: 20, delay: 400 },
+        { text: "Loading kernel modules...", progress: 50, delay: 300 },
+        { text: "Mounting filesystems...", progress: 75, delay: 400 },
+        { text: "Starting pcKeepAlive service...", progress: 90, delay: 500 },
+        { text: "System ready.", progress: 100, delay: 400 }
+      ];
+
+      for (const step of steps) {
+        bootText.textContent = step.text;
+        bootBar.style.width = `${step.progress}%`;
+        await new Promise(r => setTimeout(r, step.delay));
+      }
+
+      bootScreen.style.opacity = '0';
+      bootScreen.style.visibility = 'hidden';
+      
+      // Start polling after boot
+      pollData();
+      setInterval(pollData, 5000);
+    };
+
+    // Init
+    bootSequence();
+
+  </script>
+</body>
+</html>
